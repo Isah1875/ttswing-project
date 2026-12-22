@@ -1,6 +1,6 @@
 ---
-title: "Table Tennis Racket Kinematics: A Python-R Dual-Language Analysis"
-subtitle: "Course: Python-R-Git — Engineering and Ergonomics of Physical Activity"
+title: "Table Tennis Racket Kinematics: A Python-R dual-language analysis"
+subtitle: "Course: Python-R-Git"
 author: "Isah Dadiga"
 date: "December 22 2026"
 format:
@@ -9,6 +9,8 @@ format:
     number-sections: true
     embed-resources: true
 ---
+
+**GitHub repository:** [https://github.com/Isah1875/ttswing-project](https://github.com/Isah1875/ttswing-project)
 
 ## Introduction
 
@@ -135,4 +137,3 @@ The analysis shows that both gender and experience level are associated with rac
 ## References
 
 1. TTSwing dataset (Dryad): https://datadryad.org/stash/dataset/doi:10.5061/dryad.0zpc8677f
-2. Project GitHub repository: https://github.com/Isah1875/ttswing-project
