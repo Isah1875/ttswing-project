@@ -1,0 +1,138 @@
+---
+title: "Table Tennis Racket Kinematics: A Python-R Dual-Language Analysis"
+subtitle: "Course: Python-R-Git — Engineering and Ergonomics of Physical Activity"
+author: "Isah Dadiga"
+date: "December 22 2026"
+format:
+  html:
+    toc: true
+    number-sections: true
+    embed-resources: true
+---
+
+## Introduction
+
+Table tennis racket kinematics reflect a player's skill and movement strategy. Sensor signals collected on the racket can be summarized into features that may relate to player characteristics such as age, gender, or playing experience.
+
+The scientific question of this project is: **can features extracted from racket accelerometer and gyroscope signals distinguish player characteristics, and are the results consistent across a Python and R workflow?**
+
+A second objective is technical: to show a clean, reproducible pipeline where Python handles data loading, filtering and feature extraction, while R handles statistical testing, visualization and the final HTML report.
+
+## Data
+
+The dataset is the TTSwing dataset (Dryad, DOI: 10.5061/dryad.0zpc8677f). It contains stroke records from 93 elite table tennis players, collected with a 9-axis sensor mounted on the racket. Each row is one stroke and includes summary statistics of the accelerometer and gyroscope signals plus player demographics.
+
+In Python (`main.ipynb`), the raw CSV was cleaned (rows with missing key values removed), a rolling-mean filter (window = 50) was applied to `a_max` and `g_max`, and a derived feature `a_peak_amp = a_max - ax_mean` was computed. The result was saved to `results/cleaned_data.csv`.
+
+## Methods
+
+In R (`main.qmd`), we load `results/cleaned_data.csv` produced by Python and perform:
+
+1. **Data processing:** compute `log_a_max = log(a_max + 1)` to reduce the right-skewness observed in the raw distribution.
+2. **Statistical analysis:** a Welch two-sample t-test comparing `a_max` between genders, and a Pearson correlation between playing experience (`play years`) and `a_max`.
+3. **Visualization:** the three required plot types — a time series plot, a box plot, and a QQ plot — generated with `ggplot2`.
+
+All analyses are run from `main.qmd`, which knits into this HTML report.
+
+## Results
+
+```{r}
+# Load libraries
+library(ggplot2)
+library(dplyr)
+
+# Read the cleaned data saved by Python
+df <- read.csv("results/cleaned_data.csv")
+
+# Processing in R: log transform to reduce skewness
+df$log_a_max <- log(df$a_max + 1)
+
+# Quick check of the data
+nrow(df)
+summary(df$a_max)
+```
+
+### Time series plot
+
+```{r}
+# First 500 strokes for readability
+df_first <- head(df, 500)
+df_first$stroke_index <- 1:500
+
+ggplot(df_first, aes(x = stroke_index, y = a_max)) +
+  geom_line(color = "steelblue") +
+  labs(title = "Time series of a_max (first 500 strokes)",
+       x = "Stroke index", y = "a_max") +
+  theme_minimal()
+```
+
+### Box plot
+
+```{r}
+ggplot(df, aes(x = gender, y = a_max, fill = gender)) +
+  geom_boxplot() +
+  labs(title = "Distribution of a_max by gender",
+       x = "Gender (0 = male, 1 = female)", y = "a_max") +
+  theme_minimal()
+```
+
+### Box plot
+
+```{r}
+# Convert gender to a factor so R treats it as a category (group)
+df$gender_label <- factor(df$gender, levels = c(0, 1), labels = c("Male", "Female"))
+
+ggplot(df, aes(x = gender_label, y = a_max, fill = gender_label)) +
+  geom_boxplot() +
+  labs(title = "Distribution of a_max by gender",
+       x = "Gender", y = "a_max") +
+  theme_minimal()
+```
+
+### QQ plot
+
+```{r}
+ggplot(df, aes(sample = a_max)) +
+  stat_qq() +
+  stat_qq_line(color = "red") +
+  labs(title = "QQ plot of a_max",
+       x = "Theoretical quantiles", y = "Sample quantiles") +
+  theme_minimal()
+```
+
+### Statistical tests
+
+```{r}
+# 1. Welch t-test: does a_max differ between genders?
+t_result <- t.test(a_max ~ gender_label, data = df)
+print(t_result)
+
+# 2. Convert play years to an ordered factor (low < medium < high)
+df$play_level <- factor(df$play.years, levels = c("low", "medium", "high"))
+
+# 3. One-way ANOVA: does a_max differ across experience levels?
+anova_result <- aov(a_max ~ play_level, data = df)
+print(summary(anova_result))
+
+# 4. Group means by experience level
+aggregate(a_max ~ play_level, data = df, FUN = mean)
+```
+
+## Discussion
+
+The analysis shows that both gender and experience level are associated with racket acceleration intensity (`a_max`).
+
+**Gender:** Female players show a significantly higher mean `a_max` (15,941) than male players (14,814), with a Welch t-test difference of about 1,126 units (p < 2.2e-16). The 95% confidence interval excludes zero, so the difference is statistically robust in this large sample.
+
+**Experience:** The one-way ANOVA is highly significant (F = 99.55, p < 2e-16), meaning `a_max` differs across experience groups. However, the group means are not ordered with experience: `medium` (15,787) > `low` (15,327) > `high` (14,982). One possible interpretation is that more experienced players prioritize control and consistency over raw acceleration, or that the category labels capture different training styles rather than pure skill.
+
+**Technical reflection:** Python handled loading, filtering, and feature extraction (`a_peak_amp`); R handled statistical tests and the three required plot types. The cross-language workflow was reproducible and yielded consistent data in both languages. The Python time-series filter smoothed stroke-to-stroke noise while preserving the broad trend.
+
+**Limitations:** (1) The dataset provides pre-computed summary statistics per stroke, not raw waveforms, so filtering was applied to these summaries rather than to raw signal samples. (2) Demographic factors (age, height, weight) are not controlled for in the tests; a multiple regression in R would isolate their effects. (3) Statistical significance is driven partly by the large sample size, so effect sizes (e.g. the ~1,100-unit mean difference) should be interpreted alongside practical relevance.
+
+**Improvement:** Fit a linear model in R (`lm(a_max ~ gender_label + play_level + age + weight)`) to control for confounders, and inspect residuals.
+
+## References
+
+1. TTSwing dataset (Dryad): https://datadryad.org/stash/dataset/doi:10.5061/dryad.0zpc8677f
+2. Project GitHub repository: https://github.com/Isah1875/ttswing-project
